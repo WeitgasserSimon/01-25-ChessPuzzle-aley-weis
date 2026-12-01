@@ -13,7 +13,7 @@ Die App ist in Unity (C#) geschrieben. Positionen, Tags und Rätsel werden vorhe
 | `unity/ChessTrainer/` | Unity-Projekt. Scripts unter `Assets/Scripts/`: `UI` und `Chess` (Frontend), `Data`, `Engine`, `Training` (Backend) |
 | `pipeline/` | Python: PGN- und Rätsel-Import, Tagging |
 | `db/` | `schema.sql` für die Datenbank |
-| `data/` | kleine Beispieldaten, große Downloads kommen nach `data/downloads/` (nicht im Repo) |
+| `data/` | Eröffnungsdaten von Lichess in `data/eco/`, große Downloads kommen nach `data/downloads/` (nicht im Repo) |
 | `docs/` | Dokumentation |
 
 ## Voraussetzungen
@@ -32,11 +32,11 @@ Die App ist in Unity (C#) geschrieben. Positionen, Tags und Rätsel werden vorhe
    .venv\Scripts\activate
    pip install -r requirements.txt
    ```
-3. Leere Datenbank anlegen (im Hauptordner, mit aktivierter venv):
+3. Datenbank anlegen (im Hauptordner, mit aktivierter venv):
    ```
    python -m pipeline init-db
    ```
-   Das erzeugt `db/positions.db`. Mit `--force` wird eine vorhandene Datenbank gelöscht und neu angelegt, mit `--db <pfad>` geht ein anderer Pfad.
+   Das erzeugt `db/positions.db` mit Tag-Katalog und allen Eröffnungen. Mit `--force` wird eine vorhandene Datenbank gelöscht und neu angelegt, mit `--db <pfad>` geht ein anderer Pfad.
 4. In Unity Hub „Add project from disk“ und `unity/ChessTrainer` auswählen
 5. Szene `Assets/Scenes/Main.unity` öffnen und Play drücken
 

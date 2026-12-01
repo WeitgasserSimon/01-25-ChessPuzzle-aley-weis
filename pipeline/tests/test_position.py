@@ -21,7 +21,7 @@ def tag_id(conn, name):
 
 
 def test_position_mit_analyse(conn):
-    e = conn.execute("INSERT INTO eroeffnung (eco, name) VALUES ('C20', 'King''s Pawn Game')").lastrowid
+    e = conn.execute("SELECT id FROM eroeffnung WHERE eco = 'C20' AND name = 'King''s Pawn Game'").fetchone()[0]
     p = conn.execute(
         """INSERT INTO position (fen, eroeffnung_id, evaluation, analyse_tiefe, analyse_engine,
                                  analysiert_am, schwierigkeit, qualitaet)
@@ -55,15 +55,16 @@ def test_hauptvariante_nr_eindeutig_und_ab_1(conn):
 
 
 def test_eroeffnung_eindeutig(conn):
-    conn.execute("INSERT INTO eroeffnung (eco, name) VALUES ('C50', 'Italian Game')")
-    conn.execute("INSERT INTO eroeffnung (eco, name) VALUES ('C50', 'Italian Game: Giuoco Pianissimo')")
+    conn.execute("INSERT INTO eroeffnung (eco, name) VALUES ('Z00', 'Test')")
+    conn.execute("INSERT INTO eroeffnung (eco, name) VALUES ('Z00', 'Test: Variante')")
+    conn.execute("INSERT INTO eroeffnung (eco, name) VALUES ('Z01', 'Test')")
     with pytest.raises(sqlite3.IntegrityError):
-        conn.execute("INSERT INTO eroeffnung (eco, name) VALUES ('C50', 'Italian Game')")
+        conn.execute("INSERT INTO eroeffnung (eco, name) VALUES ('Z00', 'Test')")
 
 
 def test_position_eroeffnung_fremdschluessel(conn):
     with pytest.raises(sqlite3.IntegrityError):
-        conn.execute("INSERT INTO position (fen, eroeffnung_id) VALUES (?, 999)", (START_FEN,))
+        conn.execute("INSERT INTO position (fen, eroeffnung_id) VALUES (?, 999999)", (START_FEN,))
 
 
 def test_fen_eindeutig(conn):

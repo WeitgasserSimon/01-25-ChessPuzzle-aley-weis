@@ -14,7 +14,7 @@ def ids(conn):
 
 @pytest.fixture
 def italienisch(conn):
-    return conn.execute("INSERT INTO eroeffnung (eco, name) VALUES ('C50', 'Italian Game')").lastrowid
+    return conn.execute("SELECT id FROM eroeffnung WHERE eco = 'C50' AND name = 'Italian Game'").fetchone()[0]
 
 
 def neuer_eintrag(conn, nutzer, eroeffnung, farbe="weiss"):
@@ -113,7 +113,7 @@ def test_repertoire_braucht_eroeffnung(conn, ids):
     with pytest.raises(sqlite3.IntegrityError):
         conn.execute("INSERT INTO repertoire_eintrag (nutzer_id, farbe) VALUES (?, 'weiss')", (ids[0],))
     with pytest.raises(sqlite3.IntegrityError):
-        neuer_eintrag(conn, ids[0], 999)
+        neuer_eintrag(conn, ids[0], 999999)
 
 
 def test_repertoire_kein_doppelter_eintrag(conn, ids, italienisch):

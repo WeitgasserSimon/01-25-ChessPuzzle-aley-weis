@@ -1,6 +1,8 @@
 import sqlite3
 from pathlib import Path
 
+from pipeline import tags
+
 SCHEMA_PATH = Path(__file__).resolve().parent.parent / "db" / "schema.sql"
 DEFAULT_DB = Path(__file__).resolve().parent.parent / "db" / "positions.db"
 SCHEMA_VERSION = 1
@@ -19,7 +21,8 @@ def delete_db(db_path):
 
 
 def init_db(db_path, force=False):
-    """Legt die Datenbank aus schema.sql an. Mit force wird eine vorhandene gelöscht."""
+    """Legt die Datenbank aus schema.sql an und trägt den Tag-Katalog ein.
+    Mit force wird eine vorhandene Datenbank gelöscht."""
     db_path = Path(db_path)
     if db_path.exists():
         if not force:
@@ -31,6 +34,7 @@ def init_db(db_path, force=False):
     conn = connect(db_path)
     try:
         conn.executescript(schema)
+        tags.katalog_eintragen(conn)
         conn.commit()
     except sqlite3.Error:
         conn.close()

@@ -95,19 +95,23 @@ def test_raetsel_speichern(conn):
         "INSERT INTO raetsel_zug (raetsel_id, nr, zug) VALUES (?, ?, ?)",
         [(r, 1, "f2g3"), (r, 2, "e6e7"), (r, 3, "b2b1")],
     )
-    for thema in ("mate", "mateIn2"):
-        t = conn.execute("INSERT INTO tag (name, kategorie) VALUES (?, 'raetsel_thema')", (thema,)).lastrowid
-        conn.execute("INSERT INTO raetsel_tag (raetsel_id, tag_id) VALUES (?, ?)", (r, t))
+    conn.execute(
+        """INSERT INTO position_tag (position_id, tag_id, quelle)
+           SELECT ?, id, 'lichess' FROM tag WHERE name = 'matt_in_2'""",
+        (p,),
+    )
 
     assert conn.execute("SELECT rating, beliebtheit, vorzug FROM raetsel").fetchone() == (1800, 94, "e2e4")
     loesung = conn.execute("SELECT zug FROM raetsel_zug WHERE raetsel_id = ? ORDER BY nr", (r,)).fetchall()
     assert [z for (z,) in loesung] == ["f2g3", "e6e7", "b2b1"]
-    themen = conn.execute(
-        """SELECT t.name FROM raetsel_tag rt JOIN tag t ON t.id = rt.tag_id
-           WHERE rt.raetsel_id = ? ORDER BY t.name""",
+    motive = conn.execute(
+        """SELECT t.name FROM raetsel r
+           JOIN position_tag pt ON pt.position_id = r.position_id AND pt.quelle = 'lichess'
+           JOIN tag t ON t.id = pt.tag_id
+           WHERE r.id = ?""",
         (r,),
     ).fetchall()
-    assert themen == [("mate",), ("mateIn2",)]
+    assert motive == [("matt_in_2",)]
 
 
 def test_raetsel_zug_nr_eindeutig(conn):
@@ -117,15 +121,12 @@ def test_raetsel_zug_nr_eindeutig(conn):
         conn.execute("INSERT INTO raetsel_zug (raetsel_id, nr, zug) VALUES (?, 1, 'e6e7')", (r,))
 
 
-def test_raetsel_loeschen_loescht_loesung_und_themen(conn):
+def test_raetsel_loeschen_loescht_loesung(conn):
     r = neues_raetsel(conn, neue_position(conn, E4_FEN))
-    t = conn.execute("INSERT INTO tag (name, kategorie) VALUES ('fork', 'raetsel_thema')").lastrowid
     conn.execute("INSERT INTO raetsel_zug (raetsel_id, nr, zug) VALUES (?, 1, 'f2g3')", (r,))
-    conn.execute("INSERT INTO raetsel_tag (raetsel_id, tag_id) VALUES (?, ?)", (r, t))
     conn.execute("DELETE FROM raetsel WHERE id = ?", (r,))
     assert conn.execute("SELECT COUNT(*) FROM raetsel_zug").fetchone()[0] == 0
-    assert conn.execute("SELECT COUNT(*) FROM raetsel_tag").fetchone()[0] == 0
-    assert conn.execute("SELECT COUNT(*) FROM tag").fetchone()[0] == 1
+    assert conn.execute("SELECT COUNT(*) FROM position").fetchone()[0] == 1
 
 
 def test_raetsel_lichess_id_eindeutig(conn):
@@ -153,5 +154,5 @@ def test_alle_tabellen_da(conn):
     assert {
         "nutzer", "eroeffnung", "position", "hauptvariante_zug", "tag", "position_tag",
         "karte", "versuch", "repertoire_eintrag", "partie", "partie_position",
-        "raetsel", "raetsel_zug", "raetsel_tag",
-    } <= tabellen
+        "raetsel", "raetsel_zug",
+    } == tabellen - {"sqlite_sequence"}

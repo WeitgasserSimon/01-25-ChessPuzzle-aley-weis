@@ -48,17 +48,22 @@ CREATE TABLE hauptvariante_zug (
     PRIMARY KEY (position_id, nr)
 );
 
--- kategorie z. B. phase, material, bauernstruktur, motiv, raetsel_thema (Katalog in #33)
+-- Tag-Katalog (#33, docs/tags.md). Wird von init-db aus pipeline/tags.py befüllt.
+-- name ist der feste Schlüssel, anzeige der Text für die Oberfläche.
+-- ist_thema = 1: zählt als Thema für Trefferquote, Profil und "Gezielt üben" (#25, #26, #27).
 CREATE TABLE tag (
     id        INTEGER PRIMARY KEY AUTOINCREMENT,
-    name      TEXT NOT NULL,
-    kategorie TEXT NOT NULL,
-    UNIQUE (name, kategorie)
+    name      TEXT    NOT NULL UNIQUE,
+    kategorie TEXT    NOT NULL,
+    anzeige   TEXT    NOT NULL,
+    ist_thema INTEGER NOT NULL DEFAULT 0 CHECK (ist_thema IN (0, 1))
 );
 
+-- quelle: wer den Tag gesetzt hat (Regel ohne Engine, Stockfish-Analyse oder Lichess-Rätsel).
 CREATE TABLE position_tag (
     position_id INTEGER NOT NULL REFERENCES position(id) ON DELETE CASCADE,
     tag_id      INTEGER NOT NULL REFERENCES tag(id) ON DELETE CASCADE,
+    quelle      TEXT    NOT NULL CHECK (quelle IN ('regel', 'stockfish', 'lichess')),
     PRIMARY KEY (position_id, tag_id)
 );
 
@@ -141,17 +146,9 @@ CREATE TABLE raetsel_zug (
     PRIMARY KEY (raetsel_id, nr)
 );
 
--- Lichess-Themen eines Rätsels (mateIn2, fork, ...), als Tags mit kategorie 'raetsel_thema'.
-CREATE TABLE raetsel_tag (
-    raetsel_id INTEGER NOT NULL REFERENCES raetsel(id) ON DELETE CASCADE,
-    tag_id     INTEGER NOT NULL REFERENCES tag(id) ON DELETE CASCADE,
-    PRIMARY KEY (raetsel_id, tag_id)
-);
-
 CREATE INDEX idx_position_eroeffnung ON position(eroeffnung_id);
 CREATE INDEX idx_position_nicht_analysiert ON position(id) WHERE analysiert_am IS NULL;
 CREATE INDEX idx_position_tag_tag ON position_tag(tag_id, position_id);
-CREATE INDEX idx_tag_kategorie ON tag(kategorie);
 CREATE INDEX idx_karte_faellig ON karte(nutzer_id, faellig_am);
 CREATE INDEX idx_karte_position ON karte(position_id);
 CREATE INDEX idx_versuch_karte ON versuch(karte_id);
@@ -160,6 +157,5 @@ CREATE INDEX idx_partie_nutzer ON partie(nutzer_id);
 CREATE INDEX idx_partie_position_position ON partie_position(position_id);
 CREATE INDEX idx_raetsel_position ON raetsel(position_id);
 CREATE INDEX idx_raetsel_rating ON raetsel(rating);
-CREATE INDEX idx_raetsel_tag_tag ON raetsel_tag(tag_id, raetsel_id);
 
 PRAGMA user_version = 1;

@@ -11,7 +11,13 @@ def neue_position(conn, fen=START_FEN):
 
 
 def neuer_tag(conn, name, kategorie):
-    return conn.execute("INSERT INTO tag (name, kategorie) VALUES (?, ?)", (name, kategorie)).lastrowid
+    return conn.execute(
+        "INSERT INTO tag (name, kategorie, anzeige) VALUES (?, ?, ?)", (name, kategorie, name)
+    ).lastrowid
+
+
+def tag_id(conn, name):
+    return conn.execute("SELECT id FROM tag WHERE name = ?", (name,)).fetchone()[0]
 
 
 def test_position_mit_analyse(conn):
@@ -80,43 +86,62 @@ def test_nicht_analysierte_erkennbar(conn):
     assert offen == [(START_FEN,)]
 
 
-def test_tag_eindeutig_je_kategorie(conn):
-    neuer_tag(conn, "eroeffnung", "phase")
-    neuer_tag(conn, "eroeffnung", "motiv")
+def test_tag_name_eindeutig(conn):
+    neuer_tag(conn, "test_tag", "motiv")
     with pytest.raises(sqlite3.IntegrityError):
-        neuer_tag(conn, "eroeffnung", "phase")
+        neuer_tag(conn, "test_tag", "phase")
+
+
+def test_tag_braucht_anzeige(conn):
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("INSERT INTO tag (name, kategorie) VALUES ('test_tag', 'motiv')")
 
 
 def test_position_tag_n_zu_m(conn):
     p1 = neue_position(conn, START_FEN)
     p2 = neue_position(conn, E4_FEN)
-    t1 = neuer_tag(conn, "eroeffnung", "phase")
-    t2 = neuer_tag(conn, "quiet", "motiv")
+    t1 = tag_id(conn, "eroeffnung")
+    t2 = tag_id(conn, "gabel")
     conn.executemany(
-        "INSERT INTO position_tag (position_id, tag_id) VALUES (?, ?)",
-        [(p1, t1), (p2, t1), (p2, t2)],
+        "INSERT INTO position_tag (position_id, tag_id, quelle) VALUES (?, ?, ?)",
+        [(p1, t1, "regel"), (p2, t1, "regel"), (p2, t2, "lichess")],
     )
     tags_p2 = conn.execute(
-        """SELECT t.name FROM tag t JOIN position_tag pt ON pt.tag_id = t.id
+        """SELECT t.name, pt.quelle FROM tag t JOIN position_tag pt ON pt.tag_id = t.id
            WHERE pt.position_id = ? ORDER BY t.name""",
         (p2,),
     ).fetchall()
-    assert tags_p2 == [("eroeffnung",), ("quiet",)]
+    assert tags_p2 == [("eroeffnung", "regel"), ("gabel", "lichess")]
 
     with pytest.raises(sqlite3.IntegrityError):
-        conn.execute("INSERT INTO position_tag (position_id, tag_id) VALUES (?, ?)", (p1, t1))
+        conn.execute("INSERT INTO position_tag (position_id, tag_id, quelle) VALUES (?, ?, 'stockfish')", (p1, t1))
+
+
+def test_position_tag_quelle_pruefen(conn):
+    p = neue_position(conn)
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(
+            "INSERT INTO position_tag (position_id, tag_id, quelle) VALUES (?, ?, 'geraten')",
+            (p, tag_id(conn, "gabel")),
+        )
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("INSERT INTO position_tag (position_id, tag_id) VALUES (?, ?)", (p, tag_id(conn, "gabel")))
 
 
 def test_position_tag_fremdschluessel(conn):
-    t = neuer_tag(conn, "quiet", "motiv")
     with pytest.raises(sqlite3.IntegrityError):
-        conn.execute("INSERT INTO position_tag (position_id, tag_id) VALUES (999, ?)", (t,))
+        conn.execute(
+            "INSERT INTO position_tag (position_id, tag_id, quelle) VALUES (999, ?, 'regel')",
+            (tag_id(conn, "ruhig"),),
+        )
 
 
 def test_position_loeschen_entfernt_tags_und_hauptvariante(conn):
     p = neue_position(conn)
-    t = neuer_tag(conn, "quiet", "motiv")
-    conn.execute("INSERT INTO position_tag (position_id, tag_id) VALUES (?, ?)", (p, t))
+    conn.execute(
+        "INSERT INTO position_tag (position_id, tag_id, quelle) VALUES (?, ?, 'stockfish')",
+        (p, tag_id(conn, "ruhig")),
+    )
     conn.execute("INSERT INTO hauptvariante_zug (position_id, nr, zug) VALUES (?, 1, 'e2e4')", (p,))
     conn.execute("DELETE FROM position WHERE id = ?", (p,))
     assert conn.execute("SELECT COUNT(*) FROM position_tag").fetchone()[0] == 0

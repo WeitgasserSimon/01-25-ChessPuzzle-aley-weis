@@ -30,7 +30,7 @@ Die App ist in Unity (C#) geschrieben. Positionen, Tags und Rätsel werden vorhe
    cd pipeline
    python -m venv .venv
    .venv\Scripts\activate
-   pip install -r requirements.txt
+   pip install -r requirements-dev.txt
    ```
 3. Datenbank anlegen (im Hauptordner, mit aktivierter venv):
    ```
@@ -45,5 +45,7 @@ Die Schritte zum Befüllen der Datenbank kommen dazu, sobald der Import steht (#
 ## Tests
 
 ```
-python -m pytest pipeline/tests
+python -m pytest
 ```
+
+Im Hauptordner ausführen, die Einstellungen stehen in `pytest.ini`. `requirements-dev.txt` hat zusätzlich pytest, für die fertige `pipeline.exe` reicht `requirements.txt`.

@@ -82,7 +82,11 @@ def test_werte_nur_1_bis_5(conn, spalte, wert):
 
 def test_nicht_analysierte_erkennbar(conn):
     neue_position(conn, START_FEN)
-    conn.execute("INSERT INTO position (fen, evaluation, analysiert_am) VALUES (?, -0.3, datetime('now'))", (E4_FEN,))
+    conn.execute(
+        """INSERT INTO position (fen, evaluation, analyse_tiefe, analyse_engine, analysiert_am)
+           VALUES (?, -0.3, 18, 'Stockfish 17', datetime('now'))""",
+        (E4_FEN,),
+    )
     offen = conn.execute("SELECT fen FROM position WHERE analysiert_am IS NULL").fetchall()
     assert offen == [(START_FEN,)]
 
@@ -147,3 +151,18 @@ def test_position_loeschen_entfernt_tags_und_hauptvariante(conn):
     conn.execute("DELETE FROM position WHERE id = ?", (p,))
     assert conn.execute("SELECT COUNT(*) FROM position_tag").fetchone()[0] == 0
     assert conn.execute("SELECT COUNT(*) FROM hauptvariante_zug").fetchone()[0] == 0
+
+
+def test_evaluation_und_mate_nicht_beide(conn):
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("INSERT INTO position (fen, evaluation, mate) VALUES (?, 1.5, 3)", (START_FEN,))
+
+
+def test_analysefelder_nur_zusammen(conn):
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("INSERT INTO position (fen, analysiert_am) VALUES (?, datetime('now'))", (START_FEN,))
+
+
+def test_tag_kategorie_nur_erlaubte_werte(conn):
+    with pytest.raises(sqlite3.IntegrityError):
+        neuer_tag(conn, "test_tag", "gibtsnicht")

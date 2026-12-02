@@ -72,3 +72,35 @@ def test_cli_init_db(tmp_path, capsys):
     assert '"type": "error"' in capsys.readouterr().out
 
     assert main(["init-db", "--db", str(pfad), "--force"]) == 0
+
+
+def test_init_db_raeumt_bei_fehler_auf(tmp_path, monkeypatch):
+    def kaputt(conn, eintraege):
+        raise ValueError("kaputte ECO-Datei")
+
+    monkeypatch.setattr(db.eroeffnungen, "eintragen", kaputt)
+    pfad = tmp_path / "test.db"
+    with pytest.raises(ValueError):
+        db.init_db(pfad)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_init_db_force_behaelt_alte_db_bei_fehler(tmp_path, monkeypatch):
+    pfad = tmp_path / "test.db"
+    db.init_db(pfad)
+    c = db.connect(pfad)
+    c.execute("INSERT INTO nutzer (name) VALUES ('Simon')")
+    c.commit()
+    c.close()
+
+    def kaputt(conn, eintraege):
+        raise ValueError("kaputte ECO-Datei")
+
+    monkeypatch.setattr(db.eroeffnungen, "eintragen", kaputt)
+    with pytest.raises(ValueError):
+        db.init_db(pfad, force=True)
+
+    c = db.connect(pfad)
+    assert c.execute("SELECT COUNT(*) FROM nutzer").fetchone()[0] == 1
+    c.close()
+    assert not (tmp_path / "test.db.tmp").exists()

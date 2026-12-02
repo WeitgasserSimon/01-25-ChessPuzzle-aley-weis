@@ -37,7 +37,10 @@ CREATE TABLE position (
     analysiert_am  TEXT,
     schwierigkeit  INTEGER CHECK (schwierigkeit BETWEEN 1 AND 5),
     qualitaet      INTEGER CHECK (qualitaet BETWEEN 1 AND 5),
-    erstellt_am    TEXT    NOT NULL DEFAULT (datetime('now'))
+    erstellt_am    TEXT    NOT NULL DEFAULT (datetime('now')),
+    CHECK (evaluation IS NULL OR mate IS NULL),
+    CHECK ((analysiert_am IS NULL) = (analyse_tiefe IS NULL)
+       AND (analysiert_am IS NULL) = (analyse_engine IS NULL))
 );
 
 -- Hauptvariante von Stockfish, ein Zug (UCI) pro Zeile. nr 1 ist der Bestzug.
@@ -54,7 +57,8 @@ CREATE TABLE hauptvariante_zug (
 CREATE TABLE tag (
     id        INTEGER PRIMARY KEY AUTOINCREMENT,
     name      TEXT    NOT NULL UNIQUE,
-    kategorie TEXT    NOT NULL,
+    kategorie TEXT    NOT NULL CHECK (kategorie IN ('phase', 'endspieltyp', 'material', 'bauernstruktur',
+                                                    'koenigssicherheit', 'motiv', 'matt', 'charakter')),
     anzeige   TEXT    NOT NULL,
     ist_thema INTEGER NOT NULL DEFAULT 0 CHECK (ist_thema IN (0, 1))
 );
@@ -112,7 +116,8 @@ CREATE TABLE partie (
     event         TEXT,
     gespielt_am   TEXT,
     quelle        TEXT,
-    importiert_am TEXT    NOT NULL DEFAULT (datetime('now'))
+    importiert_am TEXT    NOT NULL DEFAULT (datetime('now')),
+    CHECK ((nutzer_id IS NULL) = (nutzer_farbe IS NULL))
 );
 
 -- Stellung vor Halbzug ply (0 = Startstellung) und der Zug, der dort gespielt wurde (UCI).

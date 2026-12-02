@@ -28,9 +28,8 @@ __pycache__/
 .venv/
 venv/
 .pytest_cache/
-dist/
-build/
-*.spec
+/pipeline/build/
+/pipeline/dist/
 
 # Datenbank und große Daten
 *.db
@@ -47,5 +46,4 @@ unity/ChessTrainer/Assets/StreamingAssets/stockfish/
 .idea/
 .vscode/
 *.swp
-Thumbs.db
 .DS_Store

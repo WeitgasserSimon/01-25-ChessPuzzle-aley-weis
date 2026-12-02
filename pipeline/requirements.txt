@@ -1,3 +1,2 @@
-chess>=1.10.0
-zstandard
-pytest
+chess==1.11.2
+zstandard==0.25.0

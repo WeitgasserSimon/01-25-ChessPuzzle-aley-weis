@@ -1,7 +1,6 @@
 import sqlite3
-from pathlib import Path
-
 from functools import lru_cache
+from pathlib import Path
 
 from pipeline import eroeffnungen, tags
 
@@ -29,27 +28,34 @@ def delete_db(db_path):
 
 def init_db(db_path, force=False):
     """Legt die Datenbank aus schema.sql an und trägt Tag-Katalog und Eröffnungen ein.
-    Mit force wird eine vorhandene Datenbank gelöscht."""
+    Mit force wird eine vorhandene Datenbank ersetzt. Gebaut wird zuerst in einer
+    Temp-Datei, bei einem Fehler bleibt also nichts Halbes liegen."""
     db_path = Path(db_path)
-    if db_path.exists():
-        if not force:
-            raise FileExistsError(f"Datenbank existiert schon: {db_path} (mit --force neu anlegen)")
-        delete_db(db_path)
+    if db_path.exists() and not force:
+        raise FileExistsError(f"Datenbank existiert schon: {db_path} (mit --force neu anlegen)")
+
+    schema = SCHEMA_PATH.read_text(encoding="utf-8")
+    eintraege = _eco_eintraege()
 
     db_path.parent.mkdir(parents=True, exist_ok=True)
-    schema = SCHEMA_PATH.read_text(encoding="utf-8")
-    conn = connect(db_path)
+    tmp = db_path.with_name(db_path.name + ".tmp")
+    delete_db(tmp)
+    conn = connect(tmp)
     try:
         conn.executescript(schema)
         tags.katalog_eintragen(conn)
-        eroeffnungen.eintragen(conn, _eco_eintraege())
+        eroeffnungen.eintragen(conn, eintraege)
         conn.commit()
-    except sqlite3.Error:
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+        if version != SCHEMA_VERSION:
+            raise RuntimeError(f"schema.sql hat Version {version}, erwartet {SCHEMA_VERSION}")
+        # WAL-Datei in die Hauptdatei schreiben, damit nur eine Datei verschoben werden muss
+        conn.execute("PRAGMA journal_mode = DELETE")
+    except BaseException:
         conn.close()
-        delete_db(db_path)
+        delete_db(tmp)
         raise
-
-    version = conn.execute("PRAGMA user_version").fetchone()[0]
     conn.close()
-    if version != SCHEMA_VERSION:
-        raise RuntimeError(f"schema.sql hat Version {version}, erwartet {SCHEMA_VERSION}")
+
+    delete_db(db_path)
+    tmp.replace(db_path)

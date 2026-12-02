@@ -13,8 +13,8 @@ def neue_position(conn, fen):
 def neue_partie(conn, nutzer=None):
     return conn.execute(
         """INSERT INTO partie (nutzer_id, nutzer_farbe, weiss, schwarz, ergebnis, quelle)
-           VALUES (?, 'weiss', 'Simon', 'Yohannes', '1-0', 'test.pgn')""",
-        (nutzer,),
+           VALUES (?, ?, 'Simon', 'Yohannes', '1-0', 'test.pgn')""",
+        (nutzer, "weiss" if nutzer else None),
     ).lastrowid
 
 
@@ -156,3 +156,11 @@ def test_alle_tabellen_da(conn):
         "karte", "versuch", "repertoire_eintrag", "partie", "partie_position",
         "raetsel", "raetsel_zug",
     } == tabellen - {"sqlite_sequence"}
+
+
+def test_nutzer_und_farbe_nur_zusammen(conn):
+    conn.execute("INSERT INTO nutzer (name) VALUES ('Simon')")
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("INSERT INTO partie (nutzer_id) VALUES (1)")
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("INSERT INTO partie (nutzer_farbe) VALUES ('weiss')")
